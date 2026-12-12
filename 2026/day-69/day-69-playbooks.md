@@ -152,43 +152,53 @@ Practice each of these modules by writing a playbook called `essential-modules.y
              state: started
              enabled: true
 
-copy -- Copy files from control node to managed nodes:
-- name: Copy config file
-  copy:
-    src: files/app.conf
-    dest: /etc/app.conf
-    owner: root
-    group: root
-    mode: '0644'
-file -- Create directories and manage permissions:
-- name: Create application directory
-  file:
-    path: /opt/myapp
-    state: directory
-    owner: ec2-user
-    mode: '0755'
-command -- Run a command (no shell features):
-- name: Check disk space
-  command: df -h
-  register: disk_output
+3) `copy` -- Copy files from control node to managed nodes:
 
-- name: Print disk space
-  debug:
-    var: disk_output.stdout_lines
-shell -- Run a command with shell features (pipes, redirects):
-- name: Count running processes
-  shell: ps aux | wc -l
-  register: process_count
+         - name: Copy config file
+           copy:
+             src: files/app.conf
+             dest: /etc/app.conf
+             owner: root
+             group: root
+             mode: '0644'
 
-- name: Show process count
-  debug:
-    msg: "Total processes: {{ process_count.stdout }}"
-lineinfile -- Add or modify a single line in a file:
-- name: Set timezone in environment
-  lineinfile:
-    path: /etc/environment
-    line: 'TZ=Asia/Kolkata'
-    create: true
-Create a files/ directory with a sample app.conf file for the copy task. Run the playbook against all servers.
+4) `file` -- Create directories and manage permissions:
 
-Document: What is the difference between command and shell? When should you use each?
+         - name: Create application directory
+           file:
+             path: /opt/myapp
+             state: directory
+             owner: ec2-user
+             mode: '0755'
+
+5) `command` -- Run a command (no shell features):
+
+         - name: Check disk space
+           command: df -h
+           register: disk_output
+         
+         - name: Print disk space
+           debug:
+             var: disk_output.stdout_lines
+
+6) `shell` -- Run a command with shell features (pipes, redirects):
+
+         - name: Count running processes
+           shell: ps aux | wc -l
+           register: process_count
+         
+         - name: Show process count
+           debug:
+             msg: "Total processes: {{ process_count.stdout }}"
+
+7) `lineinfile` -- Add or modify a single line in a file:
+
+         - name: Set timezone in environment
+           lineinfile:
+             path: /etc/environment
+             line: 'TZ=Asia/Kolkata'
+             create: true
+
+Create a `files/` directory with a sample `app.conf` file for the copy task. Run the playbook against all servers.
+
+*Document*: What is the difference between `command` and `shell`? When should you use each?
