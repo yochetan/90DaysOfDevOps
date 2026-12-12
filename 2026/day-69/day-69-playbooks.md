@@ -130,23 +130,28 @@ Answer:
 ---
 
 Task 3: Learn the Essential Modules
-Practice each of these modules by writing a playbook called essential-modules.yml with multiple tasks:
 
-yum/apt -- Install and remove packages:
-- name: Install multiple packages
-  yum:
-    name:
-      - git
-      - curl
-      - wget
-      - tree
-    state: present
-service -- Manage services:
-- name: Ensure Nginx is running
-  service:
-    name: nginx
-    state: started
-    enabled: true
+Practice each of these modules by writing a playbook called `essential-modules.yml` with multiple tasks:
+
+1) `yum`/`apt` -- Install and remove packages:
+
+         - name: Install multiple packages
+           yum:
+             name:
+               - git
+               - curl
+               - wget
+               - tree
+             state: present
+
+2) `service` -- Manage services:
+
+         - name: Ensure Nginx is running
+           service:
+             name: nginx
+             state: started
+             enabled: true
+
 copy -- Copy files from control node to managed nodes:
 - name: Copy config file
   copy:
