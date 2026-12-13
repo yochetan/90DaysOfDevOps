@@ -201,4 +201,87 @@ Practice each of these modules by writing a playbook called `essential-modules.y
 
 Create a `files/` directory with a sample `app.conf` file for the copy task. Run the playbook against all servers.
 
+`essential-modules.yml`
+
+         ---
+         - name: Practice essential Ansible modules
+           hosts: worker-ubuntu
+           become: true
+         
+           tasks:
+             # 1. yum / apt: install and remove packages
+             - name: Install multiple packages
+               apt:                      # use "apt" on Ubuntu/Debian
+                 name:
+                   - git
+                   - curl
+                   - wget
+                   - tree
+                   - nginx
+                 state: present
+         
+             - name: Remove a package
+               yum:
+                 name: telnet
+                 state: absent
+         
+             # 2. service: manage services
+             - name: Ensure Nginx is running
+               service:
+                 name: nginx
+                 state: started
+                 enabled: true
+         
+             # 3. copy: control node -> managed nodes
+             - name: Copy config file
+               copy:
+                 src: files/app.conf
+                 dest: /etc/app.conf
+                 owner: root
+                 group: root
+                 mode: '0644'
+         
+             # 4. file: directories and permissions
+             - name: Create application directory
+               file:
+                 path: /opt/myapp
+                 state: directory
+                 owner: ubuntu
+                 mode: '0755'
+         
+             # 5. command: no shell features
+             - name: Check disk space
+               command: df -h
+               register: disk_output
+               changed_when: false
+         
+             - name: Print disk space
+               debug:
+                 var: disk_output.stdout_lines
+         
+             # 6. shell: pipes, redirects, etc.
+             - name: Count running processes
+               shell: ps aux | wc -l
+               register: process_count
+               changed_when: false
+         
+             - name: Show process count
+               debug:
+                 msg: "Total processes: {{ process_count.stdout }}"
+         
+             # 7. lineinfile: add or modify a single line
+             - name: Set timezone in environment
+               lineinfile:
+                 path: /etc/environment
+                 line: 'TZ=Asia/Kolkata'
+                 create: true
+
 *Document*: What is the difference between `command` and `shell`? When should you use each?
+
+|                                  | command                                  | shell                                                   |
+|----------------------------------|------------------------------------------|---------------------------------------------------------|
+| Runs through a shell (/bin/sh)?  | No, executed directly                    | Yes                                                     |
+| Pipes |, redirects >, &&, ;      | Not supported                            | Supported                                               |
+| Environment variables like $HOME | Not expanded                             | Expanded                                                |
+| Wildcards / globbing (*.log)     | Not expanded                             | Expanded                                                |
+| Security                         | Safer, with less risk of shell injection | Riskier, especially with variables from untrusted input |
