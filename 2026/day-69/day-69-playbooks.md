@@ -276,6 +276,15 @@ Create a `files/` directory with a sample `app.conf` file for the copy task. Run
                  line: 'TZ=Asia/Kolkata'
                  create: true
 
+`files/app.conf`
+
+      # Sample application config
+      [app]
+      name = myapp
+      environment = dev
+      port = 8080
+      log_level = info
+
 *Document*: What is the difference between `command` and `shell`? When should you use each?
 
 |                                  | command                                  | shell                                                   |
@@ -285,3 +294,428 @@ Create a `files/` directory with a sample `app.conf` file for the copy task. Run
 | Environment variables like $HOME | Not expanded                             | Expanded                                                |
 | Wildcards / globbing (*.log)     | Not expanded                             | Expanded                                                |
 | Security                         | Safer, with less risk of shell injection | Riskier, especially with variables from untrusted input |
+
+Example of the difference:
+
+      
+      # Works with command: a single program with arguments
+      - command: df -h
+
+      # Fails with command: the pipe is passed to ps as a literal argument
+      - command: ps aux | wc -l
+
+      # Works with shell: the pipe is interpreted
+      - shell: ps aux | wc -l
+
+---
+
+Task 4: Handlers -- Restart Services Only When Needed
+
+Handlers are tasks that run only when triggered by a `notify`. This avoids unnecessary service restarts.
+
+Create `nginx-config.yml`:
+
+      ---
+      - name: Configure Nginx with a custom config
+        hosts: worker-ubuntu
+        become: true
+      
+        tasks:
+          - name: Install Nginx
+            apt:
+              name: nginx
+              state: present
+      
+          - name: Deploy Nginx config
+            copy:
+              src: files/nginx.conf
+              dest: /etc/nginx/nginx.conf
+              owner: root
+              mode: '0644'
+            notify: Restart Nginx
+      
+          - name: Deploy custom index page
+            copy:
+              content: "<h1>Managed by Ansible</h1><p>Server: {{ inventory_hostname }}</p>"
+              dest: /usr/share/nginx/html/index.html
+      
+          - name: Ensure Nginx is running
+            service:
+              name: nginx
+              state: started
+              enabled: true
+      
+        handlers:
+          - name: Restart Nginx
+            service:
+              name: nginx
+              state: restarted
+
+Create `files/nginx.conf` with a basic Nginx config.
+
+`files/nginx.conf`
+
+         user www-data;
+         worker_processes auto;
+         error_log /var/log/nginx/error.log;
+         pid /run/nginx.pid;
+         
+         events {
+             worker_connections 1024;
+         }
+         
+         http {
+             log_format main '$remote_addr - $remote_user [$time_local] "$request" '
+                             '$status $body_bytes_sent "$http_referer" '
+                             '"$http_user_agent"';
+         
+             access_log /var/log/nginx/access.log main;
+         
+             sendfile            on;
+             tcp_nopush          on;
+             keepalive_timeout   65;
+             types_hash_max_size 4096;
+         
+             include             /etc/nginx/mime.types;
+             default_type        application/octet-stream;
+         
+             server {
+                 listen       80;
+                 server_name  _;
+                 root         /usr/share/nginx/html;
+                 index        index.html;
+         
+                 location / {
+                     try_files $uri $uri/ =404;
+                 }
+             }
+         }
+
+Run the playbook:
+
+* First run: handler triggers because the config file is new
+
+- ansible-playbook nginx-config.yml
+
+         PLAY [Configure Nginx with a custom config] 
+         
+         TASK [Gathering Facts] 
+         ok: [worker-ubuntu]
+         
+         TASK [Install Nginx] 
+         ok: [worker-ubuntu]
+         
+         TASK [Deploy Nginx config] 
+         changed: [worker-ubuntu]
+         
+         TASK [Deploy custom index page] 
+         ok: [worker-ubuntu]
+         
+         TASK [Ensure Nginx is running] 
+         changed: [worker-ubuntu]
+         
+         RUNNING HANDLER [Restart Nginx] 
+         changed: [worker-ubuntu]
+         
+         PLAY RECAP 
+         worker-ubuntu              : ok=6    changed=3    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0
+
+
+* Second run: handler does NOT trigger because nothing changed
+
+- ansible-playbook nginx-config.yml
+         
+         PLAY [Configure Nginx with a custom config] 
+         
+         TASK [Gathering Facts] 
+         ok: [worker-ubuntu]
+         
+         TASK [Install Nginx] 
+         ok: [worker-ubuntu]
+         
+         TASK [Deploy Nginx config] 
+         ok: [worker-ubuntu]
+         
+         TASK [Deploy custom index page] 
+         ok: [worker-ubuntu]
+         
+         TASK [Ensure Nginx is running] 
+         ok: [worker-ubuntu]
+         
+         PLAY RECAP 
+         worker-ubuntu              : ok=5    changed=0    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0
+
+Verify: Run it twice and compare the output. Does the handler run both times?
+
+No. It runs only on the first run.
+
+* A handler runs only if a task that notifys it reports changed.
+* On run 1, /etc/nginx/nginx.conf differs from the managed file, so the copy task reports changed and triggers the handler.
+* On run 2, the file is already identical (same content, owner, mode), so copy reports ok and the handler is skipped.
+
+- curl http://54.71.77.198
+
+      <h1>Managed by Ansible</h1><p>Server: worker-ubuntu</p>
+
+---
+
+Task 5: Dry Run, Diff, and Verbosity
+
+Before running playbooks on production, always preview changes first.
+
+1) Dry run (check mode) -- shows what would change without changing anything:
+
+- ansible-playbook install-nginx.yml --check
+
+      PLAY [Install and start Nginx on servers] 
+      TASK [Gathering Facts] 
+      ok: [worker-amazon]
+      ok: [worker-redhat]
+      ok: [worker-ubuntu]
+      
+      TASK [Install Nginx on RedHat family (RHEL, CentOS, Rocky, Amazon Linux)] 
+      skipping: [worker-ubuntu]
+      ok: [worker-amazon]
+      ok: [worker-redhat]
+      
+      TASK [Install Nginx on Debian family (Ubuntu, Debian)] 
+      skipping: [worker-amazon]
+      skipping: [worker-redhat]
+      ok: [worker-ubuntu]
+      
+      TASK [Start and enable Nginx] 
+      ok: [worker-ubuntu]
+      ok: [worker-amazon]
+      ok: [worker-redhat]
+      
+      TASK [Create a custom index page] 
+      ok: [worker-ubuntu]
+      ok: [worker-amazon]
+      ok: [worker-redhat]
+      
+      PLAY RECAP
+      worker-amazon              : ok=4    changed=0    unreachable=0    failed=0    skipped=1    rescued=0    ignored=0
+      worker-redhat              : ok=4    changed=0    unreachable=0    failed=0    skipped=1    rescued=0    ignored=0
+      worker-ubuntu              : ok=4    changed=0    unreachable=0    failed=0    skipped=1    rescued=0    ignored=0
+
+2) Diff mode -- shows the actual file differences:
+
+- ansible-playbook nginx-config.yml --check --diff
+      
+      PLAY [Configure Nginx with a custom config] 
+      TASK [Gathering Facts] 
+      ok: [worker-ubuntu]
+      
+      TASK [Install Nginx] 
+      ok: [worker-ubuntu]
+      
+      TASK [Deploy Nginx config] 
+      ok: [worker-ubuntu]
+      
+      TASK [Deploy custom index page] 
+      ok: [worker-ubuntu]
+      
+      TASK [Ensure Nginx is running] 
+      ok: [worker-ubuntu]
+      
+      PLAY RECAP 
+      worker-ubuntu              : ok=5    changed=0    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0
+
+3) Verbosity -- increase output detail for debugging:
+
+         ansible-playbook install-nginx.yml -v       # verbose
+         ansible-playbook install-nginx.yml -vv      # more verbose
+         ansible-playbook install-nginx.yml -vvv     # connection debugging
+
+4) Limit to specific hosts:
+
+- ansible-playbook install-nginx.yml --limit servers
+
+      PLAY [Install and start Nginx on web servers] 
+      TASK [Gathering Facts] 
+      ok: [worker-amazon]
+      ok: [worker-ubuntu]
+      ok: [worker-redhat]
+      
+      TASK [Install Nginx on RedHat family (RHEL, CentOS, Rocky, Amazon Linux)] 
+      skipping: [worker-ubuntu]
+      ok: [worker-amazon]
+      ok: [worker-redhat]
+      
+      TASK [Install Nginx on Debian family (Ubuntu, Debian)] 
+      skipping: [worker-amazon]
+      skipping: [worker-redhat]
+      ok: [worker-ubuntu]
+      
+      TASK [Start and enable Nginx] 
+      ok: [worker-ubuntu]
+      ok: [worker-amazon]
+      ok: [worker-redhat]
+      
+      TASK [Create a custom index page] 
+      ok: [worker-ubuntu]
+      ok: [worker-amazon]
+      ok: [worker-redhat]
+      
+      PLAY RECAP
+      worker-amazon              : ok=4    changed=0    unreachable=0    failed=0    skipped=1    rescued=0    ignored=0
+      worker-redhat              : ok=4    changed=0    unreachable=0    failed=0    skipped=1    rescued=0    ignored=0
+      worker-ubuntu              : ok=4    changed=0    unreachable=0    failed=0    skipped=1    rescued=0    ignored=0
+
+5) List what would be affected without running:
+
+- ansible-playbook install-nginx.yml --list-hosts
+
+      playbook: install-nginx.yml
+      
+        play #1 (servers): Install and start Nginx on web servers     TAGS: []
+          pattern: ['servers']
+          hosts (3):
+            worker-redhat
+            worker-amazon
+            worker-ubuntu
+      
+- ansible-playbook install-nginx.yml --list-tasks
+
+      playbook: install-nginx.yml
+      
+        play #1 (servers): Install and start Nginx on web servers     TAGS: []
+          tasks:
+            Install Nginx on RedHat family (RHEL, CentOS, Rocky, Amazon Linux)        TAGS: []
+            Install Nginx on Debian family (Ubuntu, Debian)   TAGS: []
+            Start and enable Nginx    TAGS: []
+            Create a custom index page        TAGS: []
+
+
+Document: Why is `--check --diff` the most important flag combination for production use?
+
+      --check tells you which tasks would change something. --diff tells you exactly what would change. Together they let you review a change the way you'd review a pull request, before it reaches a live system.
+
+---
+
+Task 6: Multiple Plays in One Playbook
+
+Write `multi-play.yml` with separate plays for each server group:
+
+         ---
+         - name: Configure web servers
+           hosts: web
+           become: true
+           tasks:
+             - name: Install Nginx
+               apt:
+                 name: nginx
+                 state: present
+                 update_cache: true
+             - name: Start Nginx
+               service:
+                 name: nginx
+                 state: started
+                 enabled: true
+         
+         - name: Configure app servers
+           hosts: app
+           become: true
+           tasks:
+             - name: Install build dependencies
+               yum:
+                 name:
+                   - gcc
+                   - make
+                 state: present
+             - name: Create app directory
+               file:
+                 path: /opt/app
+                 state: directory
+                 mode: '0755'
+         
+         - name: Configure database servers
+           hosts: db
+           become: true
+           tasks:
+             - name: Install MySQL client
+               yum:
+                 name: mysql
+                 state: present
+             - name: Create data directory
+               file:
+                 path: /var/lib/appdata
+                 state: directory
+                 mode: '0700'
+
+Run it:
+
+- ansible-playbook multi-play.yml
+
+         PLAY [Configure web servers] 
+         
+         TASK [Gathering Facts] 
+         ok: [worker-ubuntu]
+         
+         TASK [Install Nginx] 
+         ok: [worker-ubuntu]
+         
+         TASK [Start Nginx] 
+         ok: [worker-ubuntu]
+         
+         PLAY [Configure app servers] 
+         
+         TASK [Gathering Facts] 
+         ok: [worker-amazon]
+         
+         TASK [Install build dependencies] 
+         changed: [worker-amazon]
+         
+         TASK [Create app directory] 
+         changed: [worker-amazon]
+         
+         PLAY [Configure database servers] 
+         
+         TASK [Gathering Facts] 
+         ok: [worker-redhat]
+         
+         TASK [Install MySQL client] 
+         changed: [worker-redhat]
+         
+         TASK [Create data directory] 
+         changed: [worker-redhat]
+         
+         PLAY RECAP 
+         worker-amazon              : ok=3    changed=2    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0
+         worker-redhat              : ok=3    changed=2    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0
+         worker-ubuntu              : ok=3    changed=0    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0
+         
+Watch the output -- each play targets a different group, and tasks run only on the relevant hosts.
+
+Verify: Is Nginx only installed on web servers? Is MariaDB only on db servers?
+
+| Group | nginx     | mariadb client | /opt/app | /var/lib/appdata |
+|-------|-----------|----------------|----------|------------------|
+| web   | installed | no             | no       | no               |
+| app   | no        | no             | yes      | no               |
+| db    | no        | installed      | no       | yes              |
+
+
+`/etc/ansible/hosts`
+
+         [servers]
+         worker-amazon ansible_host=54.203.237.204
+         worker-ubuntu ansible_host=54.71.77.198
+         worker-redhat ansible_host=44.251.179.132
+         worker-amazon ansible_user=ec2-user
+         worker-ubuntu ansible_user=ubuntu
+         worker-redhat ansible_user=ec2-user
+         
+         [web]
+         worker-ubuntu
+         
+         [app]
+         worker-amazon
+         
+         [db]
+         worker-redhat
+         
+         [servers:vars]
+         ansible_python_interpreter=/usr/bin/python3
+         ansible_ssh_private_key_file=/home/ubuntu/keys/terra-automate-key
+         ansible_host_key_checking=false
