@@ -697,3 +697,161 @@ Run it and observe the loop output -- each iteration is shown separately.
 | Lists                 | Automatically flattens nested lists one level                  | Does not flatten; iterates exactly what you give it |
 | Other iteration types | Separate keywords: with_dict, with_fileglob, with_nested, etc. | One keyword, combined with filters or query()       |
 | Status                | Still works, but discouraged                                   | Recommended for new playbooks                       |
+
+
+---
+
+Task 6: Register, Debug, and Combine Everything
+
+Build a real-world playbook `server-report.yml` that combines variables, facts, conditionals, and register:
+
+        ---
+        - name: Server Health Report
+          hosts: all
+          vars:
+            disk_threshold: 90
+        
+          tasks:
+            - name: Check disk space
+              command: df -hP /
+              register: disk_result
+              changed_when: false
+        
+            - name: Check memory
+              command: free -m
+              register: memory_result
+              changed_when: false
+        
+            - name: Count running services
+              shell: systemctl list-units --type=service --state=running --no-legend | wc -l
+              register: services_result
+              changed_when: false
+        
+            - name: Work out disk usage percentage
+              set_fact:
+                disk_used_pct: "{{ disk_result.stdout_lines[1].split()[4] | replace('%', '') | int }}"
+        
+            - name: Generate report
+              debug:
+                msg:
+                  - "========== {{ inventory_hostname }} =========="
+                  - "OS: {{ ansible_facts['distribution'] }} {{ ansible_facts['distribution_version'] }}"
+                  - "IP: {{ ansible_facts['default_ipv4']['address'] }}"
+                  - "RAM: {{ ansible_facts['memtotal_mb'] }}MB"
+                  - "Disk: {{ disk_result.stdout_lines[1] }}"
+                  - "Running services: {{ services_result.stdout }}"
+        
+            - name: Flag if disk is critically low
+              debug:
+                msg: "ALERT: Disk at {{ disk_used_pct }}% on {{ inventory_hostname }}"
+              when: disk_used_pct | int >= disk_threshold | int
+        
+            - name: Save report to file
+              copy:
+                content: |
+                  Server: {{ inventory_hostname }}
+                  OS: {{ ansible_facts['distribution'] }} {{ ansible_facts['distribution_version'] }}
+                  IP: {{ ansible_facts['default_ipv4']['address'] }}
+                  RAM: {{ ansible_facts['memtotal_mb'] }}MB
+                  Disk: {{ disk_result.stdout }}
+                  Memory: {{ memory_result.stdout }}
+                  Running services: {{ services_result.stdout }}
+                  Checked at: {{ ansible_facts['date_time']['iso8601'] }}
+                dest: "/tmp/server-report-{{ inventory_hostname }}.txt"
+                mode: '0644'
+              become: true
+
+Run it and verify the report file is created on each server.
+
+- ansible-playbook server-report.yml
+
+        PLAY [Server Health Report] 
+        
+        TASK [Gathering Facts] 
+        ok: [worker-amazon]
+        ok: [worker-redhat]
+        ok: [worker-ubuntu]
+        
+        TASK [Check disk space] ok: [worker-ubuntu]
+        ok: [worker-amazon]
+        ok: [worker-redhat]
+        
+        TASK [Check memory] 
+        ok: [worker-ubuntu]
+        ok: [worker-amazon]
+        ok: [worker-redhat]
+        
+        TASK [Count running services] 
+        ok: [worker-ubuntu]
+        ok: [worker-amazon]
+        ok: [worker-redhat]
+        
+        TASK [Work out disk usage percentage] 
+        ok: [worker-ubuntu]
+        ok: [worker-amazon]
+        ok: [worker-redhat]
+        
+        TASK [Generate report] 
+        ok: [worker-amazon] => {
+            "msg": [
+                "========== worker-amazon ==========",
+                "OS: Amazon 2023",
+                "IP: 172.31.32.99",
+                "RAM: 913MB",
+                "Disk: /dev/nvme0n1p1   10G  1.9G  8.1G  19% /",
+                "Running services: 21"
+            ]
+        }
+        ok: [worker-ubuntu] => {
+            "msg": [
+                "========== worker-ubuntu ==========",
+                "OS: Ubuntu 26.04",
+                "IP: 172.31.45.98",
+                "RAM: 908MB",
+                "Disk: /dev/root       8.6G  2.7G  5.9G  32% /",
+                "Running services: 25"
+            ]
+        }
+        ok: [worker-redhat] => {
+            "msg": [
+                "========== worker-redhat ==========",
+                "OS: RedHat 10.2",
+                "IP: 172.31.41.133",
+                "RAM: 906MB",
+                "Disk: /dev/nvme0n1p3  9.8G  2.4G  7.5G  24% /",
+                "Running services: 21"
+            ]
+        }
+        
+        TASK [Flag if disk is critically low] 
+        skipping: [worker-ubuntu]
+        skipping: [worker-amazon]
+        skipping: [worker-redhat]
+        
+        TASK [Save report to file] 
+        changed: [worker-ubuntu]
+        changed: [worker-amazon]
+        changed: [worker-redhat]
+        
+        PLAY RECAP 
+        worker-amazon              : ok=7    changed=1    unreachable=0    failed=0    skipped=1    rescued=0    ignored=0
+        worker-redhat              : ok=7    changed=1    unreachable=0    failed=0    skipped=1    rescued=0    ignored=0
+        worker-ubuntu              : ok=7    changed=1    unreachable=0    failed=0    skipped=1    rescued=0    ignored=0
+
+*Verify*: SSH into a server and read `/tmp/server-report-*.txt`. Does it contain accurate information?
+
+- ssh -i "terra-automate-key" ubuntu@ec2-35-88-232-96.us-west-2.compute.amazonaws.com
+
+- cat /tmp/server-report-*.txt
+
+        Server: worker-ubuntu
+        OS: Ubuntu 26.04
+        IP: 172.31.45.98
+        RAM: 908MB
+        Disk: Filesystem      Size  Used Avail Use% Mounted on
+        /dev/root       8.6G  2.7G  5.9G  32% /
+        Memory:                total        used        free      shared  buff/cache   available
+        Mem:             908         320         312           2         384         587
+        Swap:              0           0           0
+        Running services: 25
+        Checked at: 2026-12-15T22:24:04Z
