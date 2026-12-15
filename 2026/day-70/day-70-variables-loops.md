@@ -456,3 +456,244 @@ Run it and observe the facts printed for each host.
 | ansible_memtotal_mb                                                                                                                                                                                                 | Size memory-dependent settings, like a JVM heap, MySQL innodb_buffer_pool_size, or nginx worker limits. Also lets you guard against installing heavy software on a tiny instance. |
 | ansible_default_ipv4.address                                                                                                                                                                                        | Bind services to the right interface, or build config files that reference the nodes own IP (cluster membership, monitoring targets, load balancer backends).                     |
 | ansible_processor_vcpus	|Set worker counts, such as worker_processes in nginx or gunicorn workers, scaled to the actual CPU count.                                                                                   |                                                                                                                                                                                   |
+
+
+---
+
+Task 4: Conditionals with when
+
+Tasks should not always run on every host. Use when to control execution.
+
+Create `conditional-demo.yml`:
+        
+        ---
+        - name: Conditional tasks demo
+          hosts: all
+          become: true
+        
+          tasks:
+            - name: Install Nginx (only on web servers)
+              package:
+                name: nginx
+                state: present
+              when: "'web' in group_names"
+        
+            - name: Install database (only on db servers)
+              package:
+                name: mariadb-server
+                state: present
+              when: "'db' in group_names"
+        
+            - name: Show warning on low memory hosts
+              debug:
+                msg: "WARNING: This host has less than 1GB RAM"
+              when: ansible_facts['memtotal_mb'] < 1024
+        
+            - name: Run only on Amazon Linux
+              debug:
+                msg: "This is an Amazon Linux machine"
+              when: ansible_facts['distribution'] == "Amazon"
+        
+            - name: Run only on Ubuntu
+              debug:
+                msg: "This is an Ubuntu machine"
+              when: ansible_facts['distribution'] == "Ubuntu"
+        
+            - name: Run only in production
+              debug:
+                msg: "Production settings applied"
+              when: app_env | default('development') == "production"
+        
+            - name: Multiple conditions (AND)
+              debug:
+                msg: "Web server with enough memory"
+              when:
+                - "'web' in group_names"
+                - ansible_facts['memtotal_mb'] >= 512
+        
+            - name: OR condition
+              debug:
+                msg: "Either web or app server"
+              when: "'web' in group_names or 'app' in group_names"
+
+Run it and observe which tasks are skipped on which hosts.
+
+- ansible-playbook conditional-demo.yml
+        
+        PLAY [Conditional tasks demo] 
+        
+        TASK [Gathering Facts] 
+        ok: [worker-amazon]
+        ok: [worker-redhat]
+        ok: [worker-ubuntu]
+        
+        TASK [Install Nginx (only on web servers)] 
+        skipping: [worker-amazon]
+        skipping: [worker-redhat]
+        ok: [worker-ubuntu]
+        
+        TASK [Install database (only on db servers)] 
+        skipping: [worker-amazon]
+        skipping: [worker-ubuntu]
+        changed: [worker-redhat]
+        
+        TASK [Show warning on low memory hosts] 
+        ok: [worker-amazon] => {
+            "msg": "WARNING: This host has less than 1GB RAM"
+        }
+        ok: [worker-ubuntu] => {
+            "msg": "WARNING: This host has less than 1GB RAM"
+        }
+        ok: [worker-redhat] => {
+            "msg": "WARNING: This host has less than 1GB RAM"
+        }
+        
+        TASK [Run only on Amazon Linux] 
+        ok: [worker-amazon] => {
+            "msg": "This is an Amazon Linux machine"
+        }
+        skipping: [worker-ubuntu]
+        skipping: [worker-redhat]
+        
+        TASK [Run only on Ubuntu] 
+        skipping: [worker-amazon]
+        ok: [worker-ubuntu] => {
+            "msg": "This is an Ubuntu machine"
+        }
+        skipping: [worker-redhat]
+        
+        TASK [Run only in production] 
+        skipping: [worker-ubuntu]
+        skipping: [worker-redhat]
+        skipping: [worker-amazon]
+        
+        TASK [Multiple conditions (AND)] 
+        skipping: [worker-amazon]
+        skipping: [worker-redhat]
+        ok: [worker-ubuntu] => {
+            "msg": "Web server with enough memory"
+        }
+        
+        TASK [OR condition] 
+        ok: [worker-amazon] => {
+            "msg": "Either web or app server"
+        }
+        ok: [worker-ubuntu] => {
+            "msg": "Either web or app server"
+        }
+        skipping: [worker-redhat]
+        
+        PLAY RECAP 
+        worker-amazon              : ok=4    changed=0    unreachable=0    failed=0    skipped=5    rescued=0    ignored=0
+        worker-redhat              : ok=3    changed=1    unreachable=0    failed=0    skipped=6    rescued=0    ignored=0
+        worker-ubuntu              : ok=6    changed=0    unreachable=0    failed=0    skipped=3    rescued=0    ignored=0
+
+*Verify* : Are tasks correctly skipping on hosts that don't match the condition?
+
+        Yes, every skip in that run was correct. Checking each task against the group and OS mapping (web = Ubuntu, db = RedHat, app = Amazon)
+
+---
+
+Task 5: Loops
+
+Create `loops-demo.yml`:
+
+        ---
+        - name: Loops demo
+          hosts: db
+          become: true
+        
+          vars:
+            users:
+              - name: deploy
+                groups: wheel
+              - name: monitor
+                groups: wheel
+              - name: appuser
+                groups: users
+        
+            directories:
+              - /opt/app/logs
+              - /opt/app/config
+              - /opt/app/data
+              - /opt/app/tmp
+        
+          tasks:
+            - name: Create multiple users
+              user:
+                name: "{{ item.name }}"
+                groups: "{{ item.groups }}"
+                state: present
+              loop: "{{ users }}"
+        
+            - name: Create multiple directories
+              file:
+                path: "{{ item }}"
+                state: directory
+                mode: '0755'
+              loop: "{{ directories }}"
+        
+            - name: Install multiple packages
+              yum:
+                name: "{{ item }}"
+                state: present
+              loop:
+                - git
+                - curl
+                - unzip
+                - jq
+        
+            - name: Print each user created
+              debug:
+                msg: "Created user {{ item.name }} in group {{ item.groups }}"
+              loop: "{{ users }}"
+
+Run it and observe the loop output -- each iteration is shown separately.
+
+- ansible-playbook loops-demo.yml
+
+        PLAY [Loops demo] 
+        
+        TASK [Gathering Facts] 
+        ok: [worker-redhat]
+        
+        TASK [Create multiple users] 
+        changed: [worker-redhat] => (item={'name': 'deploy', 'groups': 'wheel'})
+        changed: [worker-redhat] => (item={'name': 'monitor', 'groups': 'wheel'})
+        changed: [worker-redhat] => (item={'name': 'appuser', 'groups': 'users'})
+        
+        TASK [Create multiple directories] 
+        changed: [worker-redhat] => (item=/opt/app/logs)
+        changed: [worker-redhat] => (item=/opt/app/config)
+        changed: [worker-redhat] => (item=/opt/app/data)
+        changed: [worker-redhat] => (item=/opt/app/tmp)
+        
+        TASK [Install multiple packages] 
+        ok: [worker-redhat] => (item=git)
+        ok: [worker-redhat] => (item=curl)
+        changed: [worker-redhat] => (item=unzip)
+        ok: [worker-redhat] => (item=jq)
+        
+        TASK [Print each user created] 
+        ok: [worker-redhat] => (item={'name': 'deploy', 'groups': 'wheel'}) => {
+            "msg": "Created user deploy in group wheel"
+        }
+        ok: [worker-redhat] => (item={'name': 'monitor', 'groups': 'wheel'}) => {
+            "msg": "Created user monitor in group wheel"
+        }
+        ok: [worker-redhat] => (item={'name': 'appuser', 'groups': 'users'}) => {
+            "msg": "Created user appuser in group users"
+        }
+        
+        PLAY RECAP 
+        worker-redhat              : ok=5    changed=3    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0
+
+*Document*: What is the difference between `loop` and the older `with_items`? (hint: `loop` is the modern recommended syntax)
+
+|                       | with_items                                                     | loop                                                |
+|-----------------------|----------------------------------------------------------------|-----------------------------------------------------|
+| Introduced            | Original syntax (Ansible 1.x)                                  | Ansible 2.5                                         |
+| Mechanism             | Shorthand for a lookup plugin (with_<lookup>)                  | A single, general keyword                           |
+| Lists                 | Automatically flattens nested lists one level                  | Does not flatten; iterates exactly what you give it |
+| Other iteration types | Separate keywords: with_dict, with_fileglob, with_nested, etc. | One keyword, combined with filters or query()       |
+| Status                | Still works, but discouraged                                   | Recommended for new playbooks                       |
