@@ -229,3 +229,230 @@ Run it and observe which variables apply to which hosts.
         Role vars, block vars, task vars
         set_fact / registered vars
         -e extra vars (always wins)
+
+---
+
+Task 3: Ansible Facts -- Gathering System Information
+
+Ansible automatically collects "facts" about each managed node -- OS, IP, memory, CPU, disks, and hundreds more.
+
+1) See all facts for a host:
+
+        ansible servers -m setup
+
+2) Filter specific facts:
+
+- ansible servers -m setup -a "filter=ansible_os_family"
+        
+        worker-amazon | SUCCESS => {
+            "ansible_facts": {
+                "ansible_os_family": "RedHat"
+            },
+            "changed": false
+        }
+        worker-redhat | SUCCESS => {
+            "ansible_facts": {
+                "ansible_os_family": "RedHat"
+            },
+            "changed": false
+        }
+        worker-ubuntu | SUCCESS => {
+            "ansible_facts": {
+                "ansible_os_family": "Debian"
+            },
+            "changed": false
+        }
+
+- ansible servers -m setup -a "filter=ansible_distribution*"
+
+        worker-amazon | SUCCESS => {
+            "ansible_facts": {
+                "ansible_distribution": "Amazon",
+                "ansible_distribution_file_parsed": true,
+                "ansible_distribution_file_path": "/etc/os-release",
+                "ansible_distribution_file_variety": "Amazon",
+                "ansible_distribution_major_version": "2023",
+                "ansible_distribution_minor_version": "NA",
+                "ansible_distribution_release": "NA",
+                "ansible_distribution_version": "2023"
+            },
+            "changed": false
+        }
+        worker-redhat | SUCCESS => {
+            "ansible_facts": {
+                "ansible_distribution": "RedHat",
+                "ansible_distribution_file_parsed": true,
+                "ansible_distribution_file_path": "/etc/redhat-release",
+                "ansible_distribution_file_search_string": "Red Hat",
+                "ansible_distribution_file_variety": "RedHat",
+                "ansible_distribution_major_version": "10",
+                "ansible_distribution_release": "Coughlan",
+                "ansible_distribution_version": "10.2"
+            },
+            "changed": false
+        }
+        worker-ubuntu | SUCCESS => {
+            "ansible_facts": {
+                "ansible_distribution": "Ubuntu",
+                "ansible_distribution_file_parsed": true,
+                "ansible_distribution_file_path": "/etc/os-release",
+                "ansible_distribution_file_variety": "Debian",
+                "ansible_distribution_major_version": "26",
+                "ansible_distribution_release": "resolute",
+                "ansible_distribution_version": "26.04"
+            },
+            "changed": false
+        }
+
+- ansible servers -m setup -a "filter=ansible_memtotal_mb"
+
+        worker-amazon | SUCCESS => {
+            "ansible_facts": {
+                "ansible_memtotal_mb": 913
+            },
+            "changed": false
+        }
+        worker-ubuntu | SUCCESS => {
+            "ansible_facts": {
+                "ansible_memtotal_mb": 908
+            },
+            "changed": false
+        }
+        worker-redhat | SUCCESS => {
+            "ansible_facts": {
+                "ansible_memtotal_mb": 906
+            },
+            "changed": false
+        }
+
+- ansible servers -m setup -a "filter=ansible_default_ipv4"
+
+        worker-amazon | SUCCESS => {
+            "ansible_facts": {
+                "ansible_default_ipv4": {
+                    "address": "172.31.32.99",
+                    "alias": "ens5",
+                    "broadcast": "",
+                    "gateway": "172.31.32.1",
+                    "interface": "ens5",
+                    "macaddress": "06:ff:ca:1e:e4:45",
+                    "mtu": 9001,
+                    "netmask": "255.255.240.0",
+                    "network": "172.31.32.0",
+                    "prefix": "20",
+                    "type": "ether"
+                }
+            },
+            "changed": false
+        }
+        worker-redhat | SUCCESS => {
+            "ansible_facts": {
+                "ansible_default_ipv4": {
+                    "address": "172.31.41.133",
+                    "alias": "ens5",
+                    "broadcast": "172.31.47.255",
+                    "gateway": "172.31.32.1",
+                    "interface": "ens5",
+                    "macaddress": "06:ff:f7:dc:b4:63",
+                    "mtu": 9001,
+                    "netmask": "255.255.240.0",
+                    "network": "172.31.32.0",
+                    "prefix": "20",
+                    "type": "ether"
+                }
+            },
+            "changed": false
+        }
+        worker-ubuntu | SUCCESS => {
+            "ansible_facts": {
+                "ansible_default_ipv4": {
+                    "address": "172.31.45.98",
+                    "alias": "ens5",
+                    "broadcast": "",
+                    "gateway": "172.31.32.1",
+                    "interface": "ens5",
+                    "macaddress": "06:ff:df:10:2e:e3",
+                    "mtu": 9001,
+                    "netmask": "255.255.240.0",
+                    "network": "172.31.32.0",
+                    "prefix": "20",
+                    "type": "ether"
+                }
+            },
+            "changed": false
+        }
+
+3) Use facts in a playbook -- create `facts-demo.yml`:
+
+        ---
+        - name: Facts demo
+          hosts: all
+          tasks:
+            - name: Show OS info
+              debug:
+                msg: >-
+                  Hostname: {{ ansible_facts['hostname'] }},
+                  OS: {{ ansible_facts['distribution'] }} {{ ansible_facts['distribution_version'] }},
+                  RAM: {{ ansible_facts['memtotal_mb'] }}MB,
+                  IP: {{ ansible_facts['default_ipv4']['address'] }}
+        
+            - name: Show all network interfaces
+              debug:
+                var: ansible_facts['interfaces']
+
+Run it and observe the facts printed for each host.
+
+- ansible-playbook facts-demo.yml
+        
+        PLAY [Facts demo] 
+        
+        TASK [Gathering Facts]
+        ok: [worker-amazon]
+        ok: [worker-redhat]
+        ok: [worker-ubuntu]
+        
+        TASK [Show OS info] 
+        ok: [worker-amazon] => {
+            "msg": "Hostname: ip-172-31-32-99, OS: Amazon 2023, RAM: 913MB, IP: 172.31.32.99"
+        }
+        ok: [worker-ubuntu] => {
+            "msg": "Hostname: ip-172-31-45-98, OS: Ubuntu 26.04, RAM: 908MB, IP: 172.31.45.98"
+        }
+        ok: [worker-redhat] => {
+            "msg": "Hostname: ip-172-31-41-133, OS: RedHat 10.2, RAM: 906MB, IP: 172.31.41.133"
+        }
+        
+        TASK [Show all network interfaces] 
+        ok: [worker-amazon] => {
+            "ansible_facts['interfaces']": [
+                "lo",
+                "ens5"
+            ]
+        }
+        ok: [worker-ubuntu] => {
+            "ansible_facts['interfaces']": [
+                "ens5",
+                "lo"
+            ]
+        }
+        ok: [worker-redhat] => {
+            "ansible_facts['interfaces']": [
+                "ens5",
+                "lo"
+            ]
+        }
+        
+        PLAY RECAP 
+        worker-amazon              : ok=3    changed=0    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0
+        worker-redhat              : ok=3    changed=0    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0
+        worker-ubuntu              : ok=3    changed=0    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0
+
+*Document*: Name five facts you would use in real playbooks and why.
+
+| Fact                                                                                                                                                                                                                | Why youd use it                                                                                                                                                                   |
+|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| ansible_os_family	|Pick the right package manager or config path in one playbook. Example: when: ansible_os_family == "Debian" for apt, "RedHat" for dnf. This would have helped with your yum vs apt issue earlier. |                                                                                                                                                                                   
+| ansible_distribution / ansible_distribution_version	|Handle differences between distros in the same family, such as Amazon Linux vs RHEL. This is also how youd have skipped htop on worker-redhat.                  |                                                                                                                                                                                   
+| ansible_memtotal_mb                                                                                                                                                                                                 | Size memory-dependent settings, like a JVM heap, MySQL innodb_buffer_pool_size, or nginx worker limits. Also lets you guard against installing heavy software on a tiny instance. |
+| ansible_default_ipv4.address                                                                                                                                                                                        | Bind services to the right interface, or build config files that reference the nodes own IP (cluster membership, monitoring targets, load balancer backends).                     |
+| ansible_processor_vcpus	|Set worker counts, such as worker_processes in nginx or gunicorn workers, scaled to the actual CPU count.                                                                                   |                                                                                                                                                                                   |
