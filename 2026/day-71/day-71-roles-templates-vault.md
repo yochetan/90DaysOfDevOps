@@ -65,61 +65,134 @@ Run it with `--diff` to see the rendered template:
 
 - ansible-playbook template-demo.yml --diff
 
-PLAY [Deploy Nginx with template] 
-
-TASK [Gathering Facts]
-ok: [worker-amazon]
-
-TASK [Install Nginx]
-ok: [worker-amazon]
-
-TASK [Create web root]
---- before
-+++ after
-@@ -1,4 +1,4 @@
- {
-     "path": "/var/www/terraweek-app",
--    "state": "absent"
-+    "state": "directory"
- }
-
-changed: [worker-amazon]
-
-TASK [Deploy vhost config from template] 
-+++ after: /home/ubuntu/.ansible/tmp/ansible-local-1713m2ah8tuf/tmpko1j2zwt/nginx-vhost.conf.j2
-@@ -0,0 +1,15 @@
-+# Managed by Ansible -- do not edit manually
-+server {
-+    listen 80;
-+    server_name ip-172-31-32-99;
-+
-+    root /var/www/terraweek-app;
-+    index index.html;
-+
-+    location / {
-+        try_files $uri $uri/ =404;
-+    }
-+
-+    access_log /var/log/nginx/terraweek-app_access.log;
-+    error_log /var/log/nginx/terraweek-app_error.log;
-+}
-
-changed: [worker-amazon]
-
-TASK [Deploy index page] 
---- before
-+++ after: /var/www/terraweek-app/index.html
-@@ -0,0 +1 @@
-+<h1>terraweek-app</h1><p>Host: ip-172-31-32-99 | IP: 172.31.32.99</p>
-\ No newline at end of file
-
-changed: [worker-amazon]
-
-RUNNING HANDLER [Restart Nginx]
-changed: [worker-amazon]
-
-PLAY RECAP 
-worker-amazon              : ok=6    changed=4    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0
-
+        PLAY [Deploy Nginx with template] 
+        
+        TASK [Gathering Facts]
+        ok: [worker-amazon]
+        
+        TASK [Install Nginx]
+        ok: [worker-amazon]
+        
+        TASK [Create web root]
+        --- before
+        +++ after
+        @@ -1,4 +1,4 @@
+         {
+             "path": "/var/www/terraweek-app",
+        -    "state": "absent"
+        +    "state": "directory"
+         }
+        
+        changed: [worker-amazon]
+        
+        TASK [Deploy vhost config from template] 
+        +++ after: /home/ubuntu/.ansible/tmp/ansible-local-1713m2ah8tuf/tmpko1j2zwt/nginx-vhost.conf.j2
+        @@ -0,0 +1,15 @@
+        +# Managed by Ansible -- do not edit manually
+        +server {
+        +    listen 80;
+        +    server_name ip-172-31-32-99;
+        +
+        +    root /var/www/terraweek-app;
+        +    index index.html;
+        +
+        +    location / {
+        +        try_files $uri $uri/ =404;
+        +    }
+        +
+        +    access_log /var/log/nginx/terraweek-app_access.log;
+        +    error_log /var/log/nginx/terraweek-app_error.log;
+        +}
+        
+        changed: [worker-amazon]
+        
+        TASK [Deploy index page] 
+        --- before
+        +++ after: /var/www/terraweek-app/index.html
+        @@ -0,0 +1 @@
+        +<h1>terraweek-app</h1><p>Host: ip-172-31-32-99 | IP: 172.31.32.99</p>
+        \ No newline at end of file
+        
+        changed: [worker-amazon]
+        
+        RUNNING HANDLER [Restart Nginx]
+        changed: [worker-amazon]
+        
+        PLAY RECAP 
+        worker-amazon              : ok=6    changed=4    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0
 
 *Verify*: SSH into the web server and read the generated config. Are the variables replaced with actual values?
+
+- ssh -i "terra-automate-key" ec2-user@ec2-35-88-70-33.us-west-2.compute.amazonaws.com
+
+- cat /etc/nginx/conf.d/terraweek-app.conf
+
+        # Managed by Ansible -- do not edit manually
+        server {
+            listen 80;
+            server_name ip-172-31-32-99;
+        
+            root /var/www/terraweek-app;
+            index index.html;
+        
+            location / {
+                try_files $uri $uri/ =404;
+            }
+        
+            access_log /var/log/nginx/terraweek-app_access.log;
+            error_log /var/log/nginx/terraweek-app_error.log;
+        }
+
+- sudo nginx -t
+
+        nginx: the configuration file /etc/nginx/nginx.conf syntax is ok
+        nginx: configuration file /etc/nginx/nginx.conf test is successful
+
+- curl http://$(hostname -s)
+
+        <h1>terraweek-app</h1><p>Host: ip-172-31-32-99 | IP: 172.31.32.99
+
+---
+
+Task 2: Understand the Role Structure
+
+An Ansible role has a fixed directory structure. Each directory has a specific purpose:
+
+        roles/
+          webserver/
+            tasks/
+              main.yml         # The main task list
+            handlers/
+              main.yml         # Handlers (restart services, etc.)
+            templates/
+              nginx.conf.j2    # Jinja2 templates
+            files/
+              index.html       # Static files to copy
+            vars/
+              main.yml         # Role variables (high priority)
+            defaults/
+              main.yml         # Default variables (low priority, easily overridden)
+            meta/
+              main.yml         # Role metadata and dependencies
+
+Every directory contains a `main.yml` that Ansible loads automatically. You only create the directories you need.
+
+Generate a skeleton with:
+
+- ansible-galaxy init roles/webserver
+
+        - Role roles/webserver was created successfully
+
+Explore the generated directory. Read the README.md that Galaxy creates.
+
+*Document*: What is the difference between `vars/main.yml` and `defaults/main.yml`?
+
+|                 | defaults/main.yml                                                                  | vars/main.yml                                                           |
+|-----------------|------------------------------------------------------------------------------------|-------------------------------------------------------------------------|
+| Precedence      | Lowest of all variable sources                                                     | High (above inventory vars, play vars, and facts)                       |
+| Overridden by   | Almost anything: inventory, group_vars, play vars, -e                              | Only a few things, such as -e extra vars, set_fact, and task-level vars |
+| Purpose         | The roles public settings and their sensible defaults	The roles internal constants |                                                                         |
+| Typical content | http_port: 80, app_name: myapp                                                     | Package names per OS, internal paths, fixed file locations              |
+
+---
+
