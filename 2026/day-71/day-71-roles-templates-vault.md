@@ -605,3 +605,239 @@ Install all at once:
 * Version control: the file is committed with your code, so dependencies are documented, reviewable in pull requests, and change only by deliberate edits.
 * Automation: pipelines like GitHub Actions or Jenkins can run ansible-galaxy install -r requirements.yml as a setup step before the playbook.
 * Scales better: one file handles many roles, and it can also reference roles from Git URLs or private sources, as well as collections.
+
+---
+
+Task 5: Ansible Vault -- Encrypt Secrets
+
+Never put passwords, API keys, or tokens in plain text. Ansible Vault encrypts sensitive data.
+
+1) Create an encrypted file:
+
+- ansible-vault create group_vars/db/vault.yml
+
+It will ask for a vault password, then open an editor. Add:
+
+        vault_db_password: SuperSecretP@ssw0rd
+        vault_db_root_password: R00tP@ssw0rd123
+        vault_api_key: sk-abc123xyz789
+
+Save and exit. Open the file with `cat` -- it is fully encrypted.
+
+- cat group_vars/db/vault.yml
+
+        $ANSIBLE_VAULT;1.1;AES256
+        30313934356330396130323162303239386536626164396335326264303466646136656464333964
+        3866633932306165613935663439373863653338363166350a396162376335333964356239663561
+        62316662656234336661386634633966613032313732373334653536383131393232636637643132
+        6537313634326162390a366432353830366130333036636132363665633364663039306366373334
+        32393632393364363631663932653434633962623165663335363030346334343839623132313239
+        32326236653636613538346136663461646638316262636662356534366361613632663139303461
+        38353466346135616531343534613366323330656262356130326166613635343331653565306633
+        39316534353439356336653634353965393134316436643739623733656363646431663130653935
+        64656262646264393962383438323564353934373932653364633235623735386535
+
+2) Edit an encrypted file:
+
+- ansible-vault edit group_vars/db/vault.yml
+
+        Vault password:
+
+3) View without editing:
+
+- ansible-vault view group_vars/db/vault.yml
+
+        Vault password:
+        vault_db_password: SuperSecretP@ssw0rd
+        vault_db_root_password: R00tP@ssw0rd12
+        vault_api_key: sk-abc123xyz789
+
+4) Encrypt an existing file:
+
+        cat > group_vars/db/secrets.yml <<'EOF'
+        ---
+        vault_smtp_password: demo-smtp-pass
+        EOF
+
+- ansible-vault encrypt group_vars/db/secrets.yml
+
+        New Vault password:
+        Confirm New Vault password:
+        Encryption successful
+
+To go the other way, use ansible-vault decrypt (permanently plain) or ansible-vault rekey (change the vault password).
+
+5) Use vault variables in a playbook -- create `db-setup.yml`:
+
+        ---
+        - name: Configure database
+          hosts: db
+          become: true
+        
+          tasks:
+            - name: Show DB password (never do this in production)
+              debug:
+                msg: "DB password is set: {{ vault_db_password | length > 0 }}"
+
+Run with the vault password:
+
+- ansible-playbook db-setup.yml --ask-vault-pass
+
+        Vault password:
+        
+        PLAY [Configure database] 
+        
+        TASK [Gathering Facts] 
+        ok: [worker-amazon]
+        
+        TASK [Show DB password (never do this in production)] 
+        ok: [worker-amazon] => {
+            "msg": "DB password is set: True"
+        }
+        
+        PLAY RECAP 
+        worker-amazon              : ok=2    changed=0    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0
+
+6) Use a password file (better for CI/CD):
+
+- echo "marvins-room" > .vault_pass
+
+- chmod 600 .vault_pass
+
+- echo ".vault_pass" >> .gitignore
+
+- ansible-playbook db-setup.yml --vault-password-file .vault_pass
+        
+        PLAY [Configure database] 
+        TASK [Gathering Facts] 
+        ok: [worker-amazon]
+        
+        TASK [Show DB password (never do this in production)] 
+        ok: [worker-amazon] => {
+            "msg": "DB password is set: True"
+        }
+        
+        PLAY RECAP 
+        worker-amazon              : ok=2    changed=0    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0
+
+
+Or set it in `ansible.cfg`:
+
+        [defaults]
+        vault_password_file = .vault_pass
+
+*Document*: Why is `--vault-password-file` better than `--ask-vault-pass` for automated pipelines?
+
+* Non-interactive: --ask-vault-pass stops and waits for someone to type. A CI runner has no one there, so the job hangs or fails. A password file is read automatically.
+* Automatable and repeatable: the same command runs unattended from cron, Jenkins, or GitHub Actions, with no human in the loop.
+* Secret managed by the platform: in CI, the password is stored in a secrets manager (GitHub Actions secrets, Jenkins credentials, AWS Secrets Manager) and written to a temporary file at run time. It is never typed or hard-coded in the repo.
+* Scriptable sources: the file can be an executable script that fetches the password from a vault service, so there is no password sitting on disk.
+* Fewer human errors: no mistyped passwords and no sharing the password over chat.
+
+---
+
+Task 6: Combine Roles, Templates, and Vault
+
+Write a complete `site.yml` that uses everything you learned today:
+
+        ---
+        - name: Configure web servers
+          hosts: web
+          become: true
+          roles:
+            - role: webserver
+              vars:
+                app_name: terraweek
+                http_port: 80
+        
+        - name: Configure app servers with Docker
+          hosts: app
+          become: true
+          roles:
+            - geerlingguy.docker
+        
+        - name: Configure database servers
+          hosts: db
+          become: true
+          tasks:
+            - name: Create DB config with secrets
+              template:
+                src: templates/db-config.j2
+                dest: /etc/db-config.env
+                owner: root
+                mode: '0600'
+              
+Create `templates/db-config.j2`:
+
+        # Database Configuration -- Managed by Ansible
+        DB_HOST={{ ansible_default_ipv4.address }}
+        DB_PORT={{ db_port | default(3306) }}
+        DB_PASSWORD={{ vault_db_password }}
+        DB_ROOT_PASSWORD={{ vault_db_root_password }}
+
+Run:
+
+- ansible-playbook site.yml --ask-vault-pass
+
+        Vault password:
+        
+        PLAY [Configure web servers] 
+        
+        TASK [Gathering Facts] 
+        ok: [worker-amazon]
+        
+        TASK [webserver : Install Nginx] 
+        ok: [worker-amazon]
+        
+        TASK [webserver : Deploy Nginx config] 
+        ok: [worker-amazon]
+        
+        TASK [webserver : Deploy vhost config] 
+        ok: [worker-amazon]
+        
+        TASK [webserver : Create web root] 
+        ok: [worker-amazon]
+        
+        TASK [webserver : Deploy index page] 
+        ok: [worker-amazon]
+        
+        TASK [webserver : Start and enable Nginx] 
+        ok: [worker-amazon]
+        
+        PLAY [Configure app servers with Docker] 
+        
+        TASK [Gathering Facts] 
+        ok: [worker-amazon]
+        
+        TASK [Install Docker (Amazon Linux package)] 
+        ok: [worker-amazon]
+        
+        TASK [Start and enable Docker] 
+        ok: [worker-amazon]
+        
+        TASK [Let ec2-user run docker without sudo] 
+        changed: [worker-amazon]
+        
+        PLAY [Configure database servers] 
+        TASK [Gathering Facts] 
+        ok: [worker-amazon]
+        
+        TASK [Create DB config with secrets] 
+        changed: [worker-amazon]
+        
+        PLAY RECAP 
+        worker-amazon              : ok=13   changed=2    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0
+
+Verify: SSH into the db server and check `/etc/db-config.env`. Are the secrets rendered correctly? Is the file permission `600`?
+
+- sudo cat /etc/db-config.env
+
+        # Database Configuration -- Managed by Ansible
+        DB_HOST=172.31.32.99
+        DB_PORT=3306
+        DB_PASSWORD=SuperSecretP@ssw0rd
+        DB_ROOT_PASSWORD=R00tP@ssw0rd123
+
+- stat -c '%a %U:%G' /etc/db-config.env
+
+        600 root:root
