@@ -336,26 +336,234 @@ Ansible Galaxy is a marketplace of pre-built roles.
 
 - ansible-galaxy search nginx --platforms EL
 
+        Found 833 roles matching your search:
+        
+         Name                                                Description
+         ----                                                -----------
+         1davidmichael.ansible-role-nginx                    Nginx installation for Linux, FreeBSD and OpenBSD.
+         aadl.docker-nginx-alpine                            Ansible role to manage and run the alpine nginx docker container.
+         aaronpederson.nginx                                 nginx is an HTTP and reverse proxy server, a mail proxy server, and a generic TCP>
+         abtris.nginx-passenger                              Ansible: nginx-passenger role
+         acandid.nginx                                       Install Nginx and ssl and Create Vhost in Debian 10 and RHEL/CentOS 7
+         acez.nginx                                          Ansible role to setup a nginx container
+         adarnimrod.nginx                                    Install Nginx with common minimal configuration
+         adfinis-sygroup.nginx                               Install and configure nginx with virtualhosts
+         AdrianGPrado.coreos-nginx                           CoreOS Nginx configurable server
+         adzumatokaku.nginx_role                             your description
+         AerisCloud.nginx                                    Sets up nginx
+         afonsog.k8s_nginx_ingress                           Install nginx ingress on k8s
+         agios.nginx-unicorn                                 Nginx installation with Unicorn integration
+         ajilraju.nginx                                      Demo Nginx webserver simple roles.
+         alainvanhoof.alpine_nginx                           Nginx for Alpine Linux
+         alecunsolo.nginx                                    Install and configure and nginx instance
+         alexandrefimov.nginx_role                           your role description
+         alexlapinski.raspbian_nginx                         Setup base nginx
+         alikins.nginx                                       Nginx installation for Linux, FreeBSD and OpenBSD.
+         alivx.ansible_cis_nginx_hardening                   Nginx CIS
+         alonisser.fail2ban_nginx                            Ansible role that nginx specifc jails for fail2ban
+         alvistack.kube_ingress_nginx                        Ansible Role for NGINX Ingress Controller on Kubernetes Installation
+         alvistack.kubernetes_ingress_nginx                  Ansible Role for NGINX Ingress Controller on Kubernetes Installation
+         alvistack.nginx                                     Ansible Role for Nginx Installation
+         amaabca.nginx                                       Base Nginx Configuration for Ubuntu
+         amaudy.ansible_nginx                                your role description
+         aminvakil.nginx_initial                             Installs and Configures Nginx on Debian Buster
+         andrelohmann.prometheus_nginx_exporter              install nginx-prometheus-exporter
+         andyceo.nginx                                       Install nginx web server (nginx-naxsi), manage virtual hosts and settings for them
+         ansible.django-gulp-nginx                           Ansible Container Django demo
+        :
+
+
 - ansible-galaxy search mysql
+
+        Found 694 roles matching your search:
+        
+         Name                                                       Description
+         ----                                                       -----------
+         0amalpartida0.ansible_role_mysql57                         install mysql community 5.7
+         tenequm.mysql                                              Simply installs MySQL 5.7 on Xenial.
+         4linuxdevops.mysql-server                                  Instalacao e Configuracao do servidor MySQL
+         4linuxhd.mysql_server                                      Instalacao e Configuracao do servidor MySQL
+         5KYDEV0P5.skydevops-mysql                                  Install and configure MySQL Database
+         6nsh.mysql_server                                          Install and configure MySQL Community Server 8.0
+         abednarik.mysqld-exporter                                  Install and configure mysqld_exporter
+         aboveops.ct_mysql                                          Ansible role deploys MySQL container
+         acandid.mysql                                              Install MySQL 8 on RedHat/CentOS 8 and Create user and database.
+         infOpen.mysql-backup                                       configure mysql-backup with xtrabackup and mysqldump
+         infOpen.mysql-server                                       Install mysql-server package
+         adarnimrod.mysql                                           Provision a MySQL server
+         adelmosilva.mysql_server                                   Instalacao e Configuracao do servidor MySQL
+         AdopteUnOps.mysql-docker                                   Ansible role to run a mysql container.
+         adshafqat.ansible_role_mysql                               Solution Designer
+         akli1512.ansible_role_mysql                                your role description
+         albiurs.ansible_role_mysql                                 System & DevOps Engineer
+         aleguedes1983.mysql_server                                 Instalacao e Configuracao do servidor MySQL
+         alexandresvieira.mysql-server                              Instalacao e Configuracao do servidor MySQL
+         alexrmarques.mysql_server                                  Instalacao e Configuracao do servidor MySQL
+         alikins.mysql                                              MySQL server for RHEL/CentOS and Debian/Ubuntu.
+         alikins.php_mysql                                          PHP MySQL support for Linux.
+         alisio.mysql_server                                        Instalacao e Configuracao do servidor MySQL
+         almaops.ct_mysql                                           Ansible role deploys MySQL container
+         almaops.ct_mysqld_exporter                                 Ansible role creates mysqld-exporter container
+         almaops.mysqld                                             Role for deploying MySQL server
+         alvarooneto.mysql_server                                   Instalacao e Configuracao do servidor MySQL
+         amahendran19.mysql                                         Ansible role to deploy MySQL database server.
+         aminvakil.mysql_add_user                                   Adds MySQL User and DB on Debian Buster
+         aminvakil.mysql_initial                                    Installs and Configures MariaDB on Debian Buster
+        :
 
 2) Install a role from Galaxy:
 
 - ansible-galaxy install geerlingguy.docker
 
+        Starting galaxy role install process
+        - downloading role 'docker', owned by geerlingguy
+        - downloading role from https://github.com/geerlingguy/ansible-role-docker/archive/8.0.1.tar.gz
+        - extracting geerlingguy.docker to /home/ubuntu/.ansible/roles/geerlingguy.docker
+        - geerlingguy.docker (8.0.1) was installed successfully
+
 3) Check where it was installed:
 
 - ansible-galaxy list
+
+        # /home/ubuntu/.ansible/roles
+        - geerlingguy.docker, 8.0.1
+        # /etc/ansible/roles
+        [WARNING]: - the configured path /usr/share/ansible/roles does not exist.
+
 
 4) Use the installed role -- create `docker-setup.yml`:
 
         ---
         - name: Install Docker using Galaxy role
-          hosts: app
+          hosts: web
           become: true
           roles:
             - geerlingguy.docker
 
 Run it -- Docker gets installed with a single role call.
+
+- ansible-playbook docker-setup.yml
+
+        PLAY [Install Docker using Galaxy role] 
+        
+        TASK [Gathering Facts] 
+        ok: [worker-ubuntu]
+        
+        TASK [geerlingguy.docker : Load OS-specific vars.] 
+        ok: [worker-ubuntu]
+        
+        TASK [geerlingguy.docker : include_tasks] 
+        skipping: [worker-ubuntu]
+        
+        TASK [geerlingguy.docker : include_tasks] 
+        skipping: [worker-ubuntu]
+        
+        TASK [geerlingguy.docker : include_tasks] 
+        included: /home/ubuntu/.ansible/roles/geerlingguy.docker/tasks/setup-Debian.yml for worker-ubuntu
+        
+        TASK [geerlingguy.docker : Ensure apt key is not present in trusted.gpg.d] 
+        ok: [worker-ubuntu]
+        
+        TASK [geerlingguy.docker : Ensure old apt source list is not present in /etc/apt/sources.list.d] 
+        ok: [worker-ubuntu]
+        
+        TASK [geerlingguy.docker : Ensure old versions of Docker are not installed.] 
+        ok: [worker-ubuntu]
+        
+        TASK [geerlingguy.docker : Ensure legacy repo file is not present.] 
+        ok: [worker-ubuntu]
+        
+        TASK [geerlingguy.docker : Ensure dependencies are installed.] 
+        ok: [worker-ubuntu]
+        
+        TASK [geerlingguy.docker : Add or remove Docker repository.] 
+        changed: [worker-ubuntu]
+        
+        TASK [geerlingguy.docker : Ensure handlers are notified immediately to update the apt cache.] 
+        
+        RUNNING HANDLER [geerlingguy.docker : apt update] 
+        changed: [worker-ubuntu]
+        
+        TASK [geerlingguy.docker : Install Docker packages.] 
+        skipping: [worker-ubuntu]
+        
+        TASK [geerlingguy.docker : Install Docker packages (with downgrade option).] 
+        changed: [worker-ubuntu]
+        
+        TASK [geerlingguy.docker : Install docker-compose plugin.] 
+        skipping: [worker-ubuntu]
+        
+        TASK [geerlingguy.docker : Install docker-compose-plugin (with downgrade option).] 
+        ok: [worker-ubuntu]
+        
+        TASK [geerlingguy.docker : Ensure /etc/docker/ directory exists.] 
+        skipping: [worker-ubuntu]
+        
+        TASK [geerlingguy.docker : Configure Docker daemon options.] 
+        skipping: [worker-ubuntu]
+        
+        TASK [geerlingguy.docker : Get Docker service status] 
+        skipping: [worker-ubuntu]
+        
+        TASK [geerlingguy.docker : Patch docker.service] 
+        skipping: [worker-ubuntu]
+        
+        TASK [geerlingguy.docker : Reload systemd services] 
+        skipping: [worker-ubuntu]
+        
+        TASK [geerlingguy.docker : Ensure Docker is started and enabled at boot.] 
+        ok: [worker-ubuntu]
+        
+        TASK [geerlingguy.docker : Ensure handlers are notified now to avoid firewall conflicts.] 
+        
+        RUNNING HANDLER [geerlingguy.docker : restart docker] 
+        changed: [worker-ubuntu]
+        
+        TASK [geerlingguy.docker : include_tasks] 
+        skipping: [worker-ubuntu]
+        
+        TASK [geerlingguy.docker : Get docker group info using getent.] 
+        skipping: [worker-ubuntu]
+        
+        TASK [geerlingguy.docker : Check if there are any users to add to the docker group.] 
+        skipping: [worker-ubuntu]
+        
+        TASK [geerlingguy.docker : include_tasks] 
+        skipping: [worker-ubuntu]
+        
+        PLAY RECAP 
+        worker-ubuntu              : ok=14   changed=4    unreachable=0    failed=0    skipped=13   rescued=0    ignored=0
+
+- docker --version
+
+        Docker version 29.10.2, build 57d3ebd
+
+- sudo systemctl status docker
+
+        ● docker.service - Docker Application Container Engine
+             Loaded: loaded (/usr/lib/systemd/system/docker.service; enabled; preset: enabled)
+             Active: active (running) since Mon 2026-12-21 13:42:25 IST; 4min 38s ago
+         Invocation: e5a88e6bb8454002b949e4af65509ff7
+        TriggeredBy: ● docker.socket
+               Docs: https://docs.docker.com
+           Main PID: 2395 (dockerd)
+              Tasks: 9
+             Memory: 44.3M (peak: 45.7M)
+                CPU: 626ms
+             CGroup: /system.slice/docker.service
+                     └─2395 /usr/bin/dockerd -H fd:// --containerd=/run/containerd/containerd.sock
+
+- sudo docker run hello-world
+
+        Unable to find image 'hello-world:latest' locally
+        latest: Pulling from library/hello-world
+        4f55086f7dd0: Pull complete
+        d5e71e642bf5: Download complete
+        Digest: sha256:8c1bdbe92e92a6c632bd8ece95b3547a40c7607df1e44fd91f649a030a4abdd1
+        Status: Downloaded newer image for hello-world:latest
+        
+        Hello from Docker!
+        This message shows that your installation appears to be working correctly.
 
 5) Use a requirements file for managing multiple roles. Create `requirements.yml`:
 
@@ -369,6 +577,31 @@ Install all at once:
 
 - ansible-galaxy install -r requirements.yml
 
+        Starting galaxy role install process
+        [WARNING]: - geerlingguy.docker (8.0.1) is already installed - use --force to change version to 7.4.1
+        - downloading role 'ntp', owned by geerlingguy
+        - downloading role from https://github.com/geerlingguy/ansible-role-ntp/archive/4.0.1.tar.gz
+        - extracting geerlingguy.ntp to /home/ubuntu/.ansible/roles/geerlingguy.ntp
+        - geerlingguy.ntp (4.0.1) was installed successfully
+
+- ansible-galaxy install -r requirements.yml --force
+
+        Starting galaxy role install process
+        - changing role geerlingguy.docker from 8.0.1 to 7.4.1
+        - downloading role 'docker', owned by geerlingguy
+        - downloading role from https://github.com/geerlingguy/ansible-role-docker/archive/7.4.1.tar.gz
+        - extracting geerlingguy.docker to /home/ubuntu/.ansible/roles/geerlingguy.docker
+        - geerlingguy.docker (7.4.1) was installed successfully
+        - changing role geerlingguy.ntp from 4.0.1 to unspecified
+        - downloading role 'ntp', owned by geerlingguy
+        - downloading role from https://github.com/geerlingguy/ansible-role-ntp/archive/4.0.1.tar.gz
+        - extracting geerlingguy.ntp to /home/ubuntu/.ansible/roles/geerlingguy.ntp
+        - geerlingguy.ntp (4.0.1) was installed successfully
+
 *Document*: Why use a `requirements.yml` instead of installing roles manually?
 
-
+* Reproducibility: anyone, or any CI runner, who clones the repo gets the same roles with one command, with no list of manual installs to remember.
+* Version pinning: version: "7.4.1" locks the role to a known-good release. Without a pin, install pulls the latest, and an upstream change can silently break your playbooks. Your own machine shows this: the unpinned install gave you 8.0.1.
+* Version control: the file is committed with your code, so dependencies are documented, reviewable in pull requests, and change only by deliberate edits.
+* Automation: pipelines like GitHub Actions or Jenkins can run ansible-galaxy install -r requirements.yml as a setup step before the playbook.
+* Scales better: one file handles many roles, and it can also reference roles from Git URLs or private sources, as well as collections.
