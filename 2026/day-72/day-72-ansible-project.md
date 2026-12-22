@@ -172,6 +172,8 @@ This role installs Docker, starts the service, pulls images, and runs containers
           register: health_check
           until: health_check.status == 200
 
+`roles/docker/tasks/main.yml`
+
         ---
         - name: Install and run Docker
           tags: docker
