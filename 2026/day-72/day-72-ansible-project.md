@@ -991,20 +991,67 @@ Task 7: Bonus -- Deploy a Different App and Re-Run
 
 Change the Docker image to something else. Update `group_vars/all.yml` or pass extra vars:
 
-ansible-playbook site.yml --tags docker \
-  -e "docker_app_image=httpd docker_app_tag=latest docker_app_name=apache-app"
+- ansible-playbook site.yml --tags docker -e "docker_app_image=httpd"
+
+        PLAY [Apply common configuration] 
+        
+        PLAY [Install Docker and run containers] 
+        
+        TASK [Gathering Facts] 
+        ok: [worker-ubuntu]
+        
+        TASK [docker : Install Docker dependencies] 
+        ok: [worker-ubuntu]
+        
+        TASK [docker : Create keyring directory] 
+        ok: [worker-ubuntu]
+        
+        TASK [docker : Add Docker GPG key] 
+        ok: [worker-ubuntu]
+        
+        TASK [docker : Add Docker CE repository] 
+        ok: [worker-ubuntu]
+        
+        TASK [docker : Install Docker CE and Compose] 
+        ok: [worker-ubuntu]
+        
+        TASK [docker : Start and enable Docker] 
+        ok: [worker-ubuntu]
+        
+        TASK [docker : Add deploy user to docker group] 
+        ok: [worker-ubuntu]
+        
+        TASK [docker : Log in to Docker Hub] 
+        ok: [worker-ubuntu]
+        
+        TASK [docker : Pull application image] 
+        changed: [worker-ubuntu]
+        
+        TASK [docker : Run application container] 
+        changed: [worker-ubuntu]
+        
+        TASK [docker : Wait for container to be healthy] 
+        ok: [worker-ubuntu]
+
+        PLAY [Configure Nginx reverse proxy] 
+        
+        PLAY RECAP 
+        worker-ubuntu              : ok=12   changed=2    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0
+
 
 The old container should be replaced with the new one. Nginx still proxies traffic -- no config change needed.
 
 Now run the full playbook one more time:
 
-ansible-playbook site.yml
+- ansible-playbook site.yml
 
 The output should show mostly `ok` with zero or minimal `changed`. This proves your entire setup is idempotent.
 
 Reflect and document:
 
 1) How many total tasks ran?
+
+        worker-ubuntu              : ok=25   changed=2    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0
 
 2) Map each Ansible concept to the day you learned it:
 
@@ -1017,5 +1064,12 @@ Reflect and document:
 | 72  | Everything combined in one project    |
 
 3) What would you add for production? (SSL with certbot, monitoring, log rotation, multi-container Compose)
+
+* HTTPS with Certbot and auto-renewal
+* Pinned image tags instead of latest
+* Binding the container to 127.0.0.1:8080, so only Nginx can reach it
+* Log rotation for Docker logs, plus monitoring with Prometheus and Grafana
+* Multi-container Docker Compose using your docker-compose.yml.j2
+* CI/CD with GitHub Actions, and SSH host key checking turned on
 
 4) Clean up your EC2 instances when done. If you used Terraform: `terraform destroy`. If manual: terminate from the console.
