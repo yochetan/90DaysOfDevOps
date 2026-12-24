@@ -359,8 +359,8 @@ Verify all are running:
 
 - docker compose ps
 
-| NAME       |     IMAGE                               |COMMAND              |    SERVICE        | CREATED          |   STATUS                    |   PORTS                |                     |
-|--------------------------------------------------------------------------------------------------------------------------------------------------------------------|---------------------|
+| NAME       |     IMAGE                               |COMMAND              |    SERVICE        | CREATED          |   STATUS                    |   PORTS                |    
+|------------|-----------------------------------------|----------------------|---------------------|-------------------|------------------------------|-------------------|
 | cadvisor    |    ghcr.io/google/cadvisor:v0.60.6     |/usr/bin/entrypoint…  | cadvisor        |About an hour ago   |Up About an hour (healthy)   |0.0.0.0:8080->8080/tcp | [::]:8080->8080/tcp |
 | grafana      |   grafana/grafana-enterprise:latest   |/run.sh                |grafana         |8 minutes ago       |Up 8 minutes                 |0.0.0.0:3000->3000/tcp | [::]:3000->3000/tcp |
 | node-exporter |  prom/node-exporter:latest           |/bin/node_exporter …   |node-exporter   |2 hours ago         |Up 2 hours                   |0.0.0.0:9100->9100/tcp | [::]:9100->9100/tcp |
