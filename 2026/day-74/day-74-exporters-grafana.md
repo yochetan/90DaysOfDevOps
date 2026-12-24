@@ -227,3 +227,143 @@ Add Prometheus as a datasource:
 
 ---
 
+Task 4: Build Your First Dashboard
+
+Create a dashboard that shows the health of your system at a glance.
+
+1) Go to Dashboards > New Dashboard > Add Visualization
+
+2) Select Prometheus as the datasource
+
+Panel 1 -- CPU Usage (Gauge):
+
+        100 - (avg(rate(node_cpu_seconds_total{mode="idle"}[5m])) * 100)
+
+* Visualization: Gauge
+* Title: "CPU Usage %"
+* Set thresholds: green < 60, yellow < 80, red >= 80
+
+Panel 2 -- Memory Usage (Gauge):
+
+        (1 - node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes) * 100
+
+* Visualization: Gauge
+* Title: "Memory Usage %"
+
+Panel 3 -- Container CPU Usage (Time Series):
+
+        rate(container_cpu_usage_seconds_total{name!=""}[5m]) * 100
+
+* Visualization: Time series
+* Title: "Container CPU Usage"
+* Legend: `{{name}}`
+
+Panel 4 -- Container Memory Usage (Bar Chart):
+
+        container_memory_usage_bytes{name!=""} / 1024 / 1024
+
+* Visualization: Bar chart
+* Title: "Container Memory (MB)"
+* Legend: `{{name}}`
+
+Panel 5 -- Disk Usage (Stat):
+
+        (1 - node_filesystem_avail_bytes{mountpoint="/mnt/docker-desktop-disk"} / node_filesystem_size_bytes{mountpoint="/mnt/docker-desktop-disk"}) * 100
+        
+* Visualization: Stat
+* Title: "Disk Usage %"
+
+Save the dashboard as "DevOps Observability Overview".
+
+        Running on Docker Desktop (WSL2), so Node Exporter reports the Linux VM's metrics rather than the Windows host's.
+
+---
+
+Task 5: Auto-Provision Datasources with YAML
+
+In production, you do not click through the UI to add datasources. You provision them with configuration files so the setup is repeatable.
+
+Create the provisioning directory structure:
+
+        mkdir -p grafana/provisioning/datasources
+        mkdir -p grafana/provisioning/dashboards
+
+Create `grafana/provisioning/datasources/datasources.yml`:
+
+        apiVersion: 1
+        
+        datasources:
+          - name: Prometheus
+            type: prometheus
+            access: proxy
+            url: http://prometheus:9090
+            isDefault: true
+            editable: false
+
+Update the Grafana service in `docker-compose.yml` to mount the provisioning directory:
+
+          grafana:
+            image: grafana/grafana-enterprise:latest
+            container_name: grafana
+            ports:
+              - "3000:3000"
+            volumes:
+              - grafana_data:/var/lib/grafana
+              - ./grafana/provisioning:/etc/grafana/provisioning
+            environment:
+              - GF_SECURITY_ADMIN_USER=admin
+              - GF_SECURITY_ADMIN_PASSWORD=admin123
+            restart: unless-stopped
+
+Restart Grafana:
+
+- docker compose up -d grafana
+
+Check Connections > Data Sources -- Prometheus should already be there without any manual setup.
+
+*Document*: Why is provisioning datasources via YAML better than configuring them manually through the UI?
+
+* Repeatable: a new Grafana container gets the same data source automatically, even if its volume is deleted.
+* Version controlled: changes live in Git, so you can review them, see who made them and roll them back.
+* Consistent: dev, staging and production can use the same setup, with fewer manual mistakes such as a wrong URL.
+* Automatable: it fits into CI/CD and infrastructure-as-code, with no clicking after deployment.
+* Protected: editable: false stops accidental changes through the UI.
+
+---
+
+Task 6: Import a Community Dashboard
+
+The Grafana community maintains thousands of pre-built dashboards. Import one for Node Exporter:
+
+1) Go to Dashboards > New > Import
+
+2) Enter dashboard ID: 1860 (Node Exporter Full)
+
+3) Select your Prometheus datasource
+
+4) Click Import
+
+Explore the imported dashboard. It has dozens of panels covering CPU, memory, disk, network, and more -- all built on the same Node Exporter metrics you queried manually.
+
+Try another one: Import dashboard ID 193 (Docker monitoring via cAdvisor). Select Prometheus as the datasource and explore container-level stats.
+
+Your full `docker-compose.yml` should now have these services:
+
+* `prometheus`
+* `node-exporter`
+* `cadvisor`
+* `grafana`
+* `notes-app` (from Day 73)
+
+Verify all are running:
+
+- docker compose ps
+
+| NAME       |     IMAGE                               |COMMAND              |    SERVICE        | CREATED          |   STATUS                    |   PORTS                |                     |
+|--------------------------------------------------------------------------------------------------------------------------------------------------------------------|---------------------|
+| cadvisor    |    ghcr.io/google/cadvisor:v0.60.6     |/usr/bin/entrypoint…  | cadvisor        |About an hour ago   |Up About an hour (healthy)   |0.0.0.0:8080->8080/tcp | [::]:8080->8080/tcp |
+| grafana      |   grafana/grafana-enterprise:latest   |/run.sh                |grafana         |8 minutes ago       |Up 8 minutes                 |0.0.0.0:3000->3000/tcp | [::]:3000->3000/tcp |
+| node-exporter |  prom/node-exporter:latest           |/bin/node_exporter …   |node-exporter   |2 hours ago         |Up 2 hours                   |0.0.0.0:9100->9100/tcp | [::]:9100->9100/tcp |
+| notes-app      | observability-stack-notes-app       |/bin/sh -c 'python …   |notes-app       |2 hours ago         |Up 2 hours                   |0.0.0.0:8000->8000/tcp | [::]:8000->8000/tcp |
+| prometheus      |prom/prometheus:latest              |/bin/prometheus --c…   |prometheus      |2 hours ago         |Up 51 minutes                |0.0.0.0:9090->9090/tcp | [::]:9090->9090/tcp |
+
