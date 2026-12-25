@@ -277,6 +277,8 @@ Save the dashboard as "DevOps Observability Overview".
 
         Running on Docker Desktop (WSL2), so Node Exporter reports the Linux VM's metrics rather than the Windows host's.
 
+<img width="1551" height="839" alt="image" src="https://github.com/user-attachments/assets/a1458806-0b04-4671-911f-ebe917f2804d" />
+
 ---
 
 Task 5: Auto-Provision Datasources with YAML
