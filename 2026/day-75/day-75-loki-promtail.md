@@ -302,6 +302,8 @@ The real power of observability is correlation -- seeing metrics and logs togeth
 * Visualization: Logs
 * Title: "Container Logs"
 
+<img width="1551" height="839" alt="image" src="https://github.com/user-attachments/assets/64c175dc-8914-45a0-9ac4-885973d822d4" />
+
 2) Use the Explore split view:
 
 * Go to Explore
