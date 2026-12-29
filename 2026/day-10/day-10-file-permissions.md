@@ -3,7 +3,6 @@
 Environment: Ubuntu 24.04 on AWS EC2
 Goal: create and read files, understand `rwx` permissions, and change them with `chmod`.
 
-<!-- Replace every <...> placeholder with your real output, then delete these comments. -->
 
 Work in a practice folder:
 ```
@@ -23,7 +22,9 @@ In vim: press `i`, type `echo "Hello DevOps"`, press `Esc`, then type `:wq` and 
 Verify:
 ```
 $ ls -l devops.txt notes.txt script.sh
-<paste output>
+-rw-rw-r-- 1 ubuntu ubuntu  0 Dec 29 09:32 devops.txt
+-rw-rw-r-- 1 ubuntu ubuntu 13 Dec 29 09:34 notes.txt
+-rw-rw-r-- 1 ubuntu ubuntu 20 Dec 29 09:34 script.sh
 ```
 
 ## Task 2: Read files
@@ -38,7 +39,20 @@ tail -n 5 /etc/passwd
 - `head -n 5` shows the first 5 lines and `tail -n 5` the last 5.
 
 ```
-<paste cat, head and tail output>
+DevOps notes
+
+root:x:0:0:root:/root:/bin/bash
+daemon:x:1:1:daemon:/usr/sbin:/usr/sbin/nologin
+bin:x:2:2:bin:/bin:/usr/sbin/nologin
+sys:x:3:3:sys:/dev:/usr/sbin/nologin
+sync:x:4:65534:sync:/bin:/bin/sync
+
+ubuntu:x:1000:1000:Ubuntu:/home/ubuntu:/bin/bash
+tokyo:x:1001:1001::/home/tokyo:/bin/sh
+berlin:x:1002:1002::/home/berlin:/bin/sh
+professor:x:1003:1003::/home/professor:/bin/sh
+nairobi:x:1004:1006::/home/nairobi:/bin/sh
+
 ```
 
 ## Task 3: Understand permissions
@@ -64,7 +78,9 @@ ls -l script.sh
 ./script.sh
 ```
 ```
-<paste output, expect -rwxrwxr-x and "Hello DevOps">
+-rwxrwxr-x 1 ubuntu ubuntu 20 Dec 29 09:34 script.sh
+
+Hello DevOps
 ```
 
 **2. Make `devops.txt` read-only for everyone**
@@ -73,7 +89,7 @@ chmod a-w devops.txt
 ls -l devops.txt
 ```
 ```
-<paste output, expect -r--r--r-->
+-r--r--r-- 1 ubuntu ubuntu 0 Dec 29 09:32 devops.txt
 ```
 
 **3. Set `notes.txt` to 640**
@@ -82,7 +98,7 @@ chmod 640 notes.txt
 ls -l notes.txt
 ```
 ```
-<paste output, expect -rw-r----->
+-rw-r----- 1 ubuntu ubuntu 13 Dec 29 09:34 notes.txt
 ```
 - 640 = owner `rw-` (6), group `r--` (4), others `---` (0).
 
@@ -93,7 +109,7 @@ chmod 755 project
 ls -ld project
 ```
 ```
-<paste output, expect drwxr-xr-x>
+drwxr-xr-x 2 ubuntu ubuntu 4096 Dec 29 09:40 project
 ```
 - 755 = owner `rwx`, group and others `r-x`. Others can enter and list the folder but not change it.
 
@@ -104,7 +120,7 @@ ls -ld project
 echo "test" > devops.txt
 ```
 ```
-<paste error, expect: bash: devops.txt: Permission denied>
+-bash: devops.txt: Permission denied
 ```
 
 **2. Execute a file without execute permission**
@@ -113,7 +129,7 @@ chmod -x script.sh
 ./script.sh
 ```
 ```
-<paste error, expect: bash: ./script.sh: Permission denied>
+-bash: ./script.sh: Permission denied
 ```
 (Then restore it with `chmod +x script.sh`.)
 
@@ -123,15 +139,29 @@ chmod -x script.sh
 - Both errors look the same, so I check `ls -l` to see which bit is missing.
 
 ## Challenges Faced
-<!-- Write what actually happened, in your own words. -->
-- 
+- Both failures show the same message. Writing to a read-only file
+  and running a file without execute permission both print
+  "Permission denied", so the error alone doesn't say which bit is
+  missing. I had to run ls -l to see whether w or x was absent.
+- Remembering that root ignores permissions. If I had tested with
+  sudo, every command would have worked and proved nothing, so I ran
+  the tests as my normal user.
+- A new file isn't executable. script.sh failed with "Permission
+  denied" the first time because files are created without the x bit.
+  chmod +x fixed it.
 
 ## What I Learned
-- Permissions are three groups (owner, group, others) of three bits (`r`, `w`, `x`). Octal numbers are just those bits added up.
-- A new file isn't executable by default, so scripts need `chmod +x` before `./script.sh` works.
-- `chmod a-w` removes write for everyone, and `chmod 640` sets exact permissions in one go.
-- "Permission denied" means a permission bit is missing, so `ls -l` is the first thing to check.
-- <!-- add one learning in your own words -->
+- Permissions are three classes (owner, group, others) with three
+  bits each (r, w, x). The octal number is just those bits added up:
+  r=4, w=2, x=1, so 640 means rw- r-- ---.
+- New files aren't executable by default, so scripts need chmod +x
+  before ./script.sh works.
+- "Permission denied" only tells me something is missing. ls -l
+  tells me what.
+- chmod a-w makes a file read-only for everyone, and chmod with a
+  number sets all the permissions in one step.
+- Directories use the same bits differently: x lets me enter the
+  folder, so 755 lets others look inside but not change anything.
 
 ## Why This Matters for DevOps
 - **Scripts and deployments** fail with "Permission denied" until they're executable.
