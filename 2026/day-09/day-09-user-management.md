@@ -34,7 +34,9 @@ berlin  professor  tokyo  ubuntu
 
 Password set confirmation:
 ```
-<paste "passwd: password updated successfully" for each user>
+"passwd: password updated successfully" for berlin
+"passwd: password updated successfully" for professor
+"passwd: password updated successfully" for tokyo
 ```
 
 ## Task 2: Create groups
@@ -46,7 +48,8 @@ sudo groupadd admins
 Verify:
 ```
 $ getent group developers admins
-<paste output>
+developers:x:1004:
+admins:x:1005:
 ```
 
 ## Task 3: Assign users to groups
@@ -66,7 +69,7 @@ developers:x:1004:tokyo,berlin
 admins:x:1005:berlin,professor
 
 $ id berlin
-<paste output, should list developers and admins>
+uid=1002(berlin) gid=1002(berlin) groups=1002(berlin),1004(developers),1005(admins)
 ```
 
 ## Task 4: Shared directory
@@ -78,7 +81,7 @@ sudo chmod 775 /opt/dev-project
 ls -ld /opt/dev-project
 ```
 ```
-<paste ls -ld output, expect drwxrwxr-x root developers>
+drwxrwxr-x 2 root developers 4096 Dec 29 08:40 /opt/dev-project
 ```
 - `775` = owner `rwx`, group `rwx`, others `r-x`. Members of `developers` can create files, and everyone else can only read.
 
@@ -89,7 +92,9 @@ sudo -u berlin touch /opt/dev-project/berlin.txt
 ls -l /opt/dev-project
 ```
 ```
-<paste ls -l output>
+total 0
+-rw-r--r-- 1 berlin berlin 0 Dec 29 08:41 berlin.txt
+-rw-r--r-- 1 tokyo  tokyo  0 Dec 29 08:41 tokyo.txt
 ```
 
 Negative test (`professor` is not in `developers`, so this should fail):
@@ -97,7 +102,7 @@ Negative test (`professor` is not in `developers`, so this should fail):
 sudo -u professor touch /opt/dev-project/professor.txt
 ```
 ```
-<paste output, expect "Permission denied">
+touch: cannot touch '/opt/dev-project/professor.txt': Permission denied
 ```
 - `sudo touch ...` would run as root and prove nothing, because root ignores permissions. `sudo -u <user>` runs the command as that user.
 
@@ -114,7 +119,7 @@ sudo chmod 775 /opt/team-workspace
 ls -ld /opt/team-workspace
 ```
 ```
-<paste ls -ld output, expect drwxrwxr-x root project-team>
+drwxrwxr-x 2 root project-team 4096 Dec 29 08:44 /opt/team-workspace
 ```
 
 Test as `nairobi`:
@@ -123,26 +128,24 @@ sudo -u nairobi touch /opt/team-workspace/nairobi.txt
 ls -l /opt/team-workspace
 ```
 ```
-<paste output>
+total 0
+-rw-r--r-- 1 nairobi nairobi 0 Dec 29 08:45 nairobi.txt
 ```
 
 Verify membership:
 ```
 $ getent group project-team
-<paste output, expect nairobi and tokyo>
+project-team:x:1007:nairobi,tokyo
 ```
 
 ## Challenges Faced
-<!-- Write what actually happened, in your own words. -->
 - Testing as another user: plain `sudo touch` creates files as root, so it doesn't test group permissions. `sudo -u <user>` does.
-- 
 
 ## What I Learned
 - Every user has a UID and a primary group. Extra memberships come from `/etc/group`.
 - `gpasswd -a` (or `usermod -aG`) adds a user to a group. Plain `usermod -G` would replace their groups, so the `-a` matters.
 - Directory permissions are three sets: owner, group, others. `775` gives the group write access.
 - A new file takes the creator's primary group, not the directory's group, unless the directory has the setgid bit (`chmod g+s`). <!-- confirm this with ls -l on your test files -->
-- <!-- add one learning in your own words -->
 
 ## Why This Matters for DevOps
 - **Access control:** giving teams only the access they need.
